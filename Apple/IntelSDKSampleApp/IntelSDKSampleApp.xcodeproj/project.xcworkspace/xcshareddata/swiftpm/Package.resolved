@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/euc-releases/ws1-crypto-sdk.git",
       "state" : {
-        "revision" : "bd6839b5204456e350c62f642fa2b0b2da01aef5",
-        "version" : "26.6.0"
+        "revision" : "99a819a7709b7fe26aa5da700c816fda0f6a80a2",
+        "version" : "26.11.0"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/euc-releases/ws1-intelligencesdk-sdk-ios",
       "state" : {
-        "revision" : "633759a22df3981b6fb25e79274d11f502a43372",
-        "version" : "26.8.0"
+        "revision" : "dc98de31135e8cec538ce8d41c0b6db006835188",
+        "version" : "26.11.0"
       }
     }
   ],
