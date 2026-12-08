@@ -296,13 +296,54 @@ final class IntelSDKManager: WS1IntelligenceSDK.WS1UEMDataDelegate {
         return nil
     }
 
+    /// True when the host app links AWSDK (Workspace ONE UEM SDK). This sample does not,
+    /// but the check keeps the logging UI correct if AWSDK is added later.
+    /// When AWSDK is present it owns the AWLog level (set via UEM profile) and the Intelligence
+    /// SDK ignores `setLoggingLevel(_:)`.
+    var isAWSDKIntegrated: Bool {
+        return NSClassFromString("AWController") != nil
+    }
+
     /// Updates the SDK logging level to the current value of `loggingLevel`.
+    /// Ignored when AWSDK is integrated, since AWSDK controls the level in that case.
     func applyLoggingLevel() {
+        guard !self.isAWSDKIntegrated else {
+            self.refreshLoggingLevel()
+            return
+        }
+
         // WS1Intelligence.setLoggingLevel(_:)
-        // Updates the SDK's internal log verbosity at runtime. This is one of the few SDK
-        // settings that can be changed after enable() without restarting the app.
-        // The new level takes effect immediately for all subsequent SDK log output.
+        // Updates the SDK's internal log verbosity at runtime (writes AWLogger.globalLogLevel,
+        // which is process-wide and persisted). The new level takes effect immediately.
+        // Ignored by the SDK when AWSDK is present.
         WS1Intelligence.setLoggingLevel(self.loggingLevel)
+        self.refreshLoggingLevel()
+    }
+
+    /// Re-reads the level actually in effect from the SDK.
+    func refreshLoggingLevel() {
+        // WS1Intelligence.loggingLevel()
+        // Returns the current level (read from AWLogger.globalLogLevel).
+        let current = WS1Intelligence.loggingLevel()
+        if current != self.loggingLevel {
+            self.loggingLevel = current
+        }
+    }
+
+    /// Exports the AWLog logs to a temporary plain-text file.
+    /// Works whether or not AWSDK is present; nothing is sent to UEM.
+    func exportLogs(completion: @escaping (URL?, Error?) -> Void) {
+        // WS1Intelligence.exportLogs(completion:)
+        // Asynchronously writes all AWLog output (host app + other Omnissa SDKs) to a temp file.
+        // Does not clear the logs. Fails with an error if there are no logs to export.
+        WS1Intelligence.exportLogs(completion: completion)
+    }
+
+    /// Purges the AWLog log files (process-wide, including host app and other Omnissa SDK logs).
+    func clearLogs(completion: @escaping () -> Void) {
+        // WS1Intelligence.clearLogs(completion:)
+        // Completion is called on the main queue once the logs have been purged.
+        WS1Intelligence.clearLogs(completion: completion)
     }
 }
 

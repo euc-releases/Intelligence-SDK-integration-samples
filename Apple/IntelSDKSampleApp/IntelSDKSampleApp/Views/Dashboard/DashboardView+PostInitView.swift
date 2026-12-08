@@ -179,25 +179,93 @@ extension DashboardView {
     var loggingLevelSection: some View {
         @Bindable var mgr = self.manager
         return Section {
-            Picker("Logging Level", selection: $mgr.loggingLevel) {
+            // Export logs locally -> WS1Intelligence.exportLogs(completion:)
+            Button("Export logs locally") {
+                self.exportLogsLocally()
+            }
+
+            // Change log level -> WS1Intelligence.setLoggingLevel(_:) / loggingLevel()
+            // Debug is omitted: the SDK gates Debug and Verbose identically.
+            // Disabled when AWSDK is integrated, because AWSDK owns the AWLog level.
+            Picker("Change log level", selection: $mgr.loggingLevel) {
                 Text("Silent").tag(WS1IntelligenceLoggingLevel.silent)
                 Text("Error").tag(WS1IntelligenceLoggingLevel.error)
                 Text("Warning").tag(WS1IntelligenceLoggingLevel.warning)
                 Text("Info").tag(WS1IntelligenceLoggingLevel.info)
-                Text("Debug").tag(WS1IntelligenceLoggingLevel.debug)
+                Text("Verbose").tag(WS1IntelligenceLoggingLevel.verbose)
             }
+            .pickerStyle(.menu)
+            .disabled(self.manager.isAWSDKIntegrated)
             .onChange(of: self.manager.loggingLevel) { _, _ in
                 self.manager.applyLoggingLevel()
+            }
+            .onAppear {
+                // AWSDK (or a previous session) may have changed the level; show what's in effect.
+                self.manager.refreshLoggingLevel()
             }
         } header: {
             SectionHeaderView(
                 title: "Logging",
                 systemImage: "text.alignleft",
-                description: "Controls SDK log verbosity in the Xcode console. Can be changed at any time."
+                description: "Export SDK logs and control log verbosity. Can be changed at any time."
             )
         } footer: {
-            Text("Use Debug during development. Set to Warning or Silent for production builds.")
+            Text("Use Verbose during development. Set to Warning or Silent for production builds.")
                 .font(.caption)
+        }
+    }
+
+    // MARK: Logging Presentations
+
+    /// Share sheet and alerts for the Logging section. Applied at the screen root (not on the
+    /// Section) so a Form re-render can't tear down the presentation.
+    func withLoggingPresentations<Content: View>(_ content: Content) -> some View {
+        content
+        .sheet(item: self.$logExportFile) { file in
+            ActivityShareSheet(items: [file.url]) { completed in
+                // The exported file is a temporary copy; the AWLog files themselves are untouched.
+                try? FileManager.default.removeItem(at: file.url)
+                self.logExportFile = nil
+                // Offer to purge only once the logs were actually shared, so a cancelled
+                // share never loses them.
+                if completed {
+                    DispatchQueue.main.async { self.showPurgeAfterExportAlert = true }
+                }
+            }
+        }
+        .alert("Purge Logs?", isPresented: self.$showPurgeAfterExportAlert) {
+            Button("Keep Logs", role: .cancel) {}
+            Button("Purge Logs", role: .destructive) { self.purgeLogs() }
+        } message: {
+            Text("Would you like to purge the logs on this device?")
+        }
+        .alert("Logs", isPresented: Binding(
+            get: { self.logAlertMessage != nil },
+            set: { if !$0 { self.logAlertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(self.logAlertMessage ?? "")
+        }
+    }
+
+    // MARK: Logging Actions
+
+    private func exportLogsLocally() {
+        self.manager.exportLogs { url, error in
+            DispatchQueue.main.async {
+                if let url {
+                    self.logExportFile = ShareableFile(url: url)
+                } else {
+                    self.logAlertMessage = error?.localizedDescription ?? "Failed to export logs."
+                }
+            }
+        }
+    }
+
+    private func purgeLogs() {
+        self.manager.clearLogs {
+            self.logAlertMessage = "Logs purged."
         }
     }
 }

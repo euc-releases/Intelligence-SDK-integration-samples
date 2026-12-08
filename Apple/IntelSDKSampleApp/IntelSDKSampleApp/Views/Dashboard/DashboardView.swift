@@ -33,16 +33,23 @@ struct DashboardView: View {
     @State var enableErrorMessage: String? = nil
     @State var showSuccessBanner = false
 
+    // Logging section state
+    @State var logExportFile: ShareableFile? = nil
+    @State var showPurgeAfterExportAlert = false
+    @State var logAlertMessage: String? = nil
+
 
     var body: some View {
         NavigationStack {
-            Group {
-                if self.manager.isInitialized {
-                    self.postInitView
-                } else {
-                    self.preInitView
+            self.withLoggingPresentations(
+                Group {
+                    if self.manager.isInitialized {
+                        self.postInitView
+                    } else {
+                        self.preInitView
+                    }
                 }
-            }
+            )
             .navigationTitle("Dashboard")
             .navigationBarTitleDisplayMode(.large)
             .overlay(alignment: .top) {
